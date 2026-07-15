@@ -1,0 +1,216 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="app">
+  <aside class="sidebar">
+    <nav class="side-nav">
+      <a data-view="live" class="active">🎥 Live</a>
+      <a data-view="monitoring">📊 Monitoring</a>
+      <a data-view="reporting">📑 Reporting</a>
+      <a data-view="settings">⚙️ Settings</a>
+    </nav>
+    <div class="side-foot muted small">GVision engine<br>feeds data to external systems via the Integration API</div>
+  </aside>
+
+  <div class="content">
+    <!-- Persistent control bar -->
+    <section class="card controls">
+      <div class="control-row">
+        <label class="ctrl">Camera
+          <select id="active-cam"><option value="">— select a camera —</option></select>
+        </label>
+        <button id="start-btn">▶ Start analysis</button>
+        <button id="stop-btn" class="secondary" disabled>■ Stop</button>
+        <label class="ctrl">Detection model
+          <select id="model-profile">
+            <option value="fast">Fast — yolo11n</option>
+            <option value="balanced" selected>Balanced — yolo11s</option>
+            <option value="sensitive">Sensitive — yolo11s @0.20</option>
+            <option value="accurate">Accurate — yolo11m (slower, fewer car/truck mix-ups)</option>
+            <option value="precise">Precise — yolo11l (slowest, best class accuracy)</option>
+            <option value="world">Custom — YOLO-World (by name)</option>
+          </select>
+        </label>
+        <label class="ctrl hidden" id="world-classes-wrap">Classes
+          <span style="display:flex;gap:6px">
+            <input id="world-classes" style="min-width:240px"
+                   value="person,car,truck,bus,motorcycle,bicycle,kick scooter,ball,chair,dog" />
+            <button id="world-apply" class="secondary" type="button">Apply</button>
+          </span>
+        </label>
+        <span id="run-status" class="muted"></span>
+      </div>
+    </section>
+
+    <!-- ── LIVE ─────────────────────────────────────────── -->
+    <section class="view" data-view="live">
+      <section class="card feed-pane">
+        <h2>Live feed <span id="feed-cam" class="chip"></span>
+          <button id="feed-fullscreen" class="secondary" style="float:right">⛶ Fullscreen</button></h2>
+        <div class="feed-wrap" id="feed-wrap">
+          <img id="live-feed" alt="live annotated feed" />
+          <div id="feed-placeholder" class="feed-placeholder">
+            Select a camera and click <strong>Start analysis</strong> to view the live annotated feed.
+          </div>
+        </div>
+        <div id="feed-stats" class="muted"></div>
+      </section>
+      <div class="info-grid">
+        <section class="card"><h2>Presence &amp; dwell <span id="presence-count" class="chip"></span></h2>
+          <div id="presence-summary" class="panel-body" style="margin-bottom:6px"></div>
+          <div id="presence-list" class="panel-body scroll">No active objects.</div></section>
+        <section class="card"><h2>Alerts <span id="alert-count" class="chip"></span></h2>
+          <div id="alert-list" class="panel-body scroll">No alerts.</div></section>
+        <section class="card"><h2>Live events <span class="chip">live</span></h2>
+          <div id="event-list" class="panel-body scroll">No events yet.</div></section>
+      </div>
+    </section>
+
+    <!-- ── MONITORING ───────────────────────────────────── -->
+    <section class="view hidden" data-view="monitoring">
+      <div class="info-grid">
+        <section class="card"><h2>Analytics <span class="chip">last 24h</span></h2>
+          <div id="analytics-summary" class="panel-body">—</div>
+          <div class="muted" style="margin:10px 0 4px">Detection heatmap</div>
+          <canvas id="heatmap" width="320" height="180"
+                  style="width:100%;border:1px solid var(--line);border-radius:8px;background:#0b0f14"></canvas></section>
+        <section class="card"><h2>Recognised plates <span id="plate-count" class="chip"></span></h2>
+          <div id="plate-list" class="panel-body scroll">No plates read yet.</div></section>
+      </div>
+    </section>
+
+    <!-- ── REPORTING ────────────────────────────────────── -->
+    <section class="view hidden" data-view="reporting">
+      <section class="card">
+        <h2>Vehicle gate-pass log
+          <button id="export-passes" class="secondary" style="float:right">Export CSV</button></h2>
+        <p class="muted small">Each row = a vehicle that passed the gate — the data external systems (e.g. NaturePaaS) consume to create tickets.</p>
+        <div style="overflow:auto"><table class="tbl"><thead><tr>
+          <th>Time</th><th>Pass</th><th>Plate</th><th>Make / Model</th><th>Colour</th><th>Body</th><th>Class</th><th>Speed</th><th>Dwell</th><th>Camera</th><th>Direction</th>
+        </tr></thead><tbody id="passes-table"><tr><td colspan="11" class="muted">No passes yet.</td></tr></tbody></table></div>
+      </section>
+      <section class="card">
+        <h2>Historical search</h2>
+        <form id="search-form" class="form-grid">
+          <label>Text (label) <input id="s-q" placeholder="car" /></label>
+          <label>Object type <input id="s-type" placeholder="vehicle / animal / human" /></label>
+          <label>Colour <input id="s-color" placeholder="White" /></label>
+          <label>Plate <input id="s-plate" placeholder="KDG" /></label>
+          <label>Make <input id="s-make" placeholder="Toyota" /></label>
+          <label>Model <input id="s-model" placeholder="Land Cruiser" /></label>
+          <label>Class <input id="s-class" placeholder="Government / Bus / Tour" /></label>
+          <div class="actions"><button type="submit">Search</button></div>
+        </form>
+        <pre id="search-output" class="output hidden"></pre>
+      </section>
+    </section>
+
+    <!-- ── SETTINGS ─────────────────────────────────────── -->
+    <section class="view hidden" data-view="settings">
+      <section class="card">
+        <h2>Cameras <span id="camera-count" class="chip"></span></h2>
+        <div id="camera-list" class="muted">Loading…</div>
+      </section>
+      <section class="card" id="camera-edit-card" style="display:none">
+        <h2>Edit camera <span id="ce-title" class="chip"></span>
+          <button id="ce-cancel" class="secondary" type="button" style="float:right">Cancel</button></h2>
+        <form id="camera-edit-form" class="form-grid">
+          <input type="hidden" id="ce-id" />
+          <label>Name <input id="ce-name" /></label>
+          <label>Role
+            <select id="ce-role">
+              <option value="generic">generic</option>
+              <option value="entry_gate">entry gate (barrier · authoritative entry)</option>
+              <option value="exit_gate">exit gate (barrier · authoritative exit)</option>
+              <option value="parking_entry">parking — entry side (advisory)</option>
+              <option value="parking_exit">parking — exit side (advisory)</option>
+            </select></label>
+          <label>Location <input id="ce-loc" /></label>
+          <label>Direction <input id="ce-dir" placeholder="Entering / Exiting" /></label>
+          <label>Lane <input id="ce-lane" /></label>
+          <label class="ckbox">Barrier-controlled <input id="ce-barrier" type="checkbox" /></label>
+          <label>Inbound motion
+            <select id="ce-inbound">
+              <option value="">— unset (no direction) —</option>
+              <option value="up">up — entering moves up-screen</option>
+              <option value="down">down — entering moves down-screen</option>
+              <option value="left">left — entering moves left</option>
+              <option value="right">right — entering moves right</option>
+            </select></label>
+          <label>Metres / pixel
+            <input id="ce-mpp" type="number" step="0.0001" min="0"
+                   placeholder="ground-plane scale for km/h" /></label>
+          <label>Username <input id="ce-user" /></label>
+          <label>Password <input id="ce-pass" type="password" placeholder="leave blank to keep" /></label>
+          <label>RTSP path <input id="ce-path" /></label>
+          <label>ONVIF port <input id="ce-onvif" type="number" /></label>
+          <div class="actions">
+            <button type="button" id="ce-delete" class="danger">Delete camera</button>
+            <button type="submit">Save changes</button>
+          </div>
+        </form>
+        <pre id="ce-output" class="output hidden"></pre>
+      </section>
+      <section class="card">
+        <h2>Onboard a camera</h2>
+        <form id="camera-form" class="form-grid">
+          <label>Name <input id="c-name" required placeholder="Sekenani Gate Lane 1" /></label>
+          <label>IP address <input id="c-ip" required placeholder="192.168.1.64" /></label>
+          <label>RTSP port <input id="c-port" type="number" value="554" /></label>
+          <label>ONVIF port <input id="c-onvif" type="number" value="80" /></label>
+          <label>Username <input id="c-user" placeholder="admin" /></label>
+          <label>Password <input id="c-pass" type="password" /></label>
+          <label>RTSP path (optional) <input id="c-path" placeholder="/cam/realmonitor?channel=1&subtype=0" /></label>
+          <label>Location <input id="c-loc" placeholder="Sekenani Gate" /></label>
+          <label>Direction <input id="c-dir" placeholder="Entering" /></label>
+          <label>Lane <input id="c-lane" placeholder="1" /></label>
+          <label>Role
+            <select id="c-role">
+              <option value="generic">generic</option>
+              <option value="entry_gate">entry gate (barrier · authoritative entry)</option>
+              <option value="exit_gate">exit gate (barrier · authoritative exit)</option>
+              <option value="parking_entry">parking — entry side (advisory)</option>
+              <option value="parking_exit">parking — exit side (advisory)</option>
+            </select>
+          </label>
+          <label class="ckbox">Barrier-controlled
+            <input id="c-barrier" type="checkbox" /></label>
+          <div class="actions">
+            <button type="button" id="test-btn" class="secondary">Test connection</button>
+            <button type="submit">Add camera</button>
+          </div>
+        </form>
+        <pre id="probe-output" class="output hidden"></pre>
+      </section>
+      <section class="card">
+        <h2>Alert rules <span id="rule-count" class="chip"></span></h2>
+        <div id="rule-list" class="muted" style="margin-bottom:12px">Loading…</div>
+        <form id="rule-form" class="form-grid">
+          <label>Rule name <input id="r-name" required placeholder="Person loitering" /></label>
+          <label>Object type
+            <select id="r-type"><option value="">any</option><option value="human">human</option>
+              <option value="vehicle">vehicle</option><option value="animal">animal</option>
+              <option value="object">object</option></select></label>
+          <label>Label contains <input id="r-label" placeholder="elephant / scooter" /></label>
+          <label>Min dwell seconds (0 = on appearance) <input id="r-dwell" type="number" value="0" /></label>
+          <label>Min count (0 = off) <input id="r-count" type="number" value="0" /></label>
+          <label>Severity <select id="r-sev"><option value="info">info</option>
+            <option value="warning" selected>warning</option><option value="critical">critical</option></select></label>
+          <label>Webhook URL (optional) <input id="r-webhook" placeholder="https://…" /></label>
+          <div class="actions"><button type="submit">Add rule</button></div>
+        </form>
+      </section>
+      <section class="card">
+        <h2>Integration API <span class="chip">for external systems</span></h2>
+        <p class="muted">AVAP is an engine — other systems pull structured data from these endpoints (JWT auth):</p>
+        <pre class="output">GET /api/integration/state?camera_id=1            → live snapshot (present objects, counts)
+GET /api/integration/vehicle-passes?since=&plate= → gate-pass log (tickets)
+GET /api/integration/events?since=cursor          → incremental event stream</pre>
+        <button id="clear-history-btn" class="danger" style="margin-top:8px">Clear history</button>
+      </section>
+    </section>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="/static/dashboard.js"></script>
+{% endblock %}

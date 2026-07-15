@@ -1,0 +1,32 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.venv*/
+venv/
+.pytest_cache/
+.mypy_cache/
+
+# Env & secrets
+.env
+
+# Data & media (runtime artifacts)
+/data/*.db
+/data/*.db-journal
+/data/*.log
+/media/
+
+# Model weights (auto-downloaded, or dropped into ./models — can be large)
+*.pt
+*.pth
+*.onnx
+*.onnx.data
+# Training data cache (Stanford Cars crops for classifier training)
+models/_scars_cache/
+
+# Editor / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

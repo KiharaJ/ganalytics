@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="card login-card">
+  <h1>Sign in</h1>
+  <form id="login-form">
+    <label>Email <input type="email" id="email" required value="admin@avap.local" /></label>
+    <label>Password <input type="password" id="password" required /></label>
+    <button type="submit">Sign in</button>
+    <p class="error" id="login-error"></p>
+  </form>
+</section>
+{% endblock %}
+{% block scripts %}
+<script>
+  document.getElementById('login-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const err = document.getElementById('login-error');
+    err.textContent = '';
+    try {
+      await AVAP.login(document.getElementById('email').value,
+                       document.getElementById('password').value);
+      window.location.href = '/';
+    } catch (ex) {
+      err.textContent = ex.message || 'Login failed';
+    }
+  });
+</script>
+{% endblock %}

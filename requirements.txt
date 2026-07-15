@@ -1,0 +1,53 @@
+# ── AVAP Phase 1 dependencies ──────────────────────────────────────────────
+# Core web framework
+fastapi==0.115.6
+uvicorn[standard]==0.34.0
+pydantic==2.10.4
+pydantic-settings==2.7.1
+python-multipart==0.0.20
+jinja2==3.1.5
+
+# Database / ORM
+SQLAlchemy==2.0.36
+alembic==1.14.0
+# psycopg[binary]==3.2.3        # uncomment for PostgreSQL
+
+# Auth / security
+bcrypt==4.2.1
+PyJWT==2.10.1
+
+# Camera / streaming (CPU-friendly)
+opencv-python-headless>=4.11        # 4.11+ ships cp313 wheels
+numpy>=2.1
+
+# ONVIF discovery (optional — app degrades gracefully if absent)
+onvif-zeep==0.2.12
+WSDiscovery==2.1.2
+
+# ── Phase 2: AI pipeline ────────────────────────────────────────────────────
+# Heavy (~hundreds of MB on CPU) and lazily imported — the app runs without
+# them, but /analysis/start needs them. On CPU, install the CPU torch wheels:
+#   pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+ultralytics>=8.4.77            # YOLO11 detection + ByteTrack tracking
+torch>=2.6                     # 2.6+ ships cp313 CPU wheels (see note above)
+torchvision>=0.21
+lap>=0.5.12                    # linear assignment required by ByteTrack
+
+# ── Phase 3: specialized recognition ────────────────────────────────────────
+# Vehicle colour + body-type + animal species need no extra deps (OpenCV only).
+# License-plate ANPR — purpose-built ONNX models (CPU), preferred when present:
+#   * open-image-models : YOLO-v9 plate DETECTOR (localizes the plate)
+#   * fast-plate-ocr     : plate-specific OCR (reads the text)
+# Both auto-download their ONNX weights on first use.
+open-image-models>=0.5.1
+fast-plate-ocr>=1.1.0
+onnxruntime>=1.20
+# EasyOCR is the fallback OCR if fast-plate-ocr is absent (torch-based):
+easyocr>=1.7.2
+# Open-vocabulary detection (YOLO-World "Custom" profile) — detect classes by
+# name (e.g. "kick scooter"). Ships with ultralytics; set_classes pulls a CLIP
+# text model (~338 MB, cached under weights/clip/) on first use:
+ftfy>=6.3.0
+regex>=2024.0.0
+# Make/model classification and SAM2 scene segmentation are wired as plug-in
+# interfaces; add their model deps when you supply weights.
